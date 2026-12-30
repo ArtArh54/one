@@ -1,0 +1,29 @@
+name: Publish Sfera 1.1.0
+on:
+  push:
+    branches: [publish-sfera-1.1.0]
+    paths: [publish.ready]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Assemble Sfera using the verified runtime from the previous release
+        run: |
+          mkdir previous
+          curl --fail --location --retry 2 https://github.com/ArtArh54/one/releases/download/v1.0.0/Sfera.exe -o previous/Sfera.exe
+          python3 assemble.py
+          sha256sum --check checksums.txt
+          test "$(jq -r .sha256 update.json)" = "$(sha256sum Sfera.exe | cut -d ' ' -f 1)"
+          test "$(jq -r .version update.json)" = "1.1.0"
+      - name: Publish Windows app and signed update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.1.0 Sfera.exe update.json --repo "$GITHUB_REPOSITORY" \
+            --target main --title 'Sfera 1.1.0 · Поиск панорам на карте' --notes-file RELEASE.md
