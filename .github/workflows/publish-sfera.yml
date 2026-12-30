@@ -1,0 +1,26 @@
+name: Publish Sfera 1.0.0
+on:
+  push:
+    branches: [publish-sfera-1.0.0]
+    paths: [publish.ready]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Assemble and verify the signed Windows package
+        run: |
+          cat parts/Sfera.* > Sfera.exe
+          sha256sum --check checksums.txt
+          test "$(jq -r .sha256 update.json)" = "$(sha256sum Sfera.exe | cut -d ' ' -f 1)"
+      - name: Publish the verified EXE and signed update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0.0 Sfera.exe update.json --repo "$GITHUB_REPOSITORY" \
+            --target main --title 'Sfera 1.0.0 для Windows x64' --notes-file RELEASE.md
